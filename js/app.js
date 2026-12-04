@@ -7,7 +7,8 @@ const app = document.querySelector("#app");
 const toast = document.querySelector("#toast");
 const state = {
   budget: "all", categories: [], openOnly: false,
-  origin: CAMPUS_GATE, locationMode: "gate", formDraft: null
+  origin: CAMPUS_GATE, locationMode: "gate", formDraft: null,
+  wheelOpen: false, wheelShops: [], wheelResult: null, wheelRotation: 0, wheelSpinning: false
 };
 
 const PRICE_FILTERS = [
@@ -67,6 +68,8 @@ function activeFilterLabel() {
 async function renderHome() {
   const all = await shopRepository.list();
   const shops = filterAndSortShops(all, state, state.origin);
+  const wheelDisabled = state.budget === "all" || shops.length < 2;
+  const wheelHint = state.budget === "all" ? "先選一個價位" : shops.length < 2 ? "候選店家不足" : `${shops.length} 家候選店`;
   app.innerHTML = `${header()}
     <main class="page-shell">
       <section class="hero">
@@ -92,12 +95,87 @@ async function renderHome() {
       </section>
 
       <section class="results-section" aria-labelledby="results-title">
-        <div class="results-heading"><div><p class="eyebrow eyebrow--dark">NEARBY PICKS</p><h2 id="results-title">附近好店 <span class="result-count">${shops.length}</span></h2></div><div class="result-tools"><span class="location-hint"><i class="pin-dot"></i>${state.locationMode === "gps" ? "依照你的位置" : "以中央大學正門計距"}</span><button class="location-button" data-action="locate"><span aria-hidden="true">⌖</span> ${state.locationMode === "gps" ? "更新位置" : "使用我的位置"}</button></div></div>
+        <div class="results-heading"><div><p class="eyebrow eyebrow--dark">NEARBY PICKS</p><h2 id="results-title">附近好店 <span class="result-count">${shops.length}</span></h2></div><div class="result-tools"><button class="wheel-cta" data-action="open-wheel" ${wheelDisabled ? "disabled" : ""} aria-label="轉盤幫我從目前條件中選一家店"><span class="wheel-cta-icon">◌</span><span class="wheel-cta-copy"><strong>轉盤幫我選</strong><small>${wheelHint}</small></span><span class="wheel-cta-arrow" aria-hidden="true">↗</span></button><div class="location-tools"><span class="location-hint"><i class="pin-dot"></i>${state.locationMode === "gps" ? "依照你的位置" : "以中央大學正門計距"}</span><button class="location-button" data-action="locate"><span aria-hidden="true">⌖</span> ${state.locationMode === "gps" ? "更新位置" : "使用我的位置"}</button></div></div></div>
         <p class="filter-summary">${escapeHTML(activeFilterLabel())} <span>·</span> 依距離由近到遠</p>
         ${shops.length ? `<div class="shop-grid">${shops.map((shop, index) => shopCard(shop, index)).join("")}</div>` : `<div class="empty-state"><span class="empty-icon">⌕</span><h3>這組條件還找不到店家</h3><p>試試其他價位或餐點類型，附近還有更多選擇。</p><button class="button button--dark" data-action="clear-filters">清除條件</button></div>`}
       </section>
       <p class="demo-notice"><span aria-hidden="true">ⓘ</span> 示範資料僅供介面操作展示，非實際店家或營業資訊。</p>
     </main><footer class="site-footer"><a class="brand brand--footer" href="#/"><span class="brand-mark">食</span><span><strong>中大食刻</strong><small>NCU FOOD GUIDE</small></span></a><span>為每一餐，少一點猶豫。</span></footer>`;
+  if (state.wheelOpen) renderWheelDialog();
+}
+
+function wheelResultMarkup(shop) {
+  if (!shop) return "";
+  return `<div class="wheel-result-card"><span class="wheel-result-kicker">今天就吃這家</span><h3>${escapeHTML(shop.name)}</h3><div class="wheel-result-meta"><span>${money(shop.averageSpend)} 平均消費</span><span>${categoryPills(shop.categories)}</span></div><button class="button button--dark wheel-detail-button" data-action="open-picked-shop" data-id="${escapeHTML(shop.id)}">看看店家詳情 <span aria-hidden="true">→</span></button></div>`;
+}
+
+function renderWheelDialog() {
+  if (!state.wheelShops.length) return;
+  const budgetLabel = PRICE_FILTERS.find(([value]) => value === state.budget)?.[1] || "目前價位";
+  app.insertAdjacentHTML("beforeend", `<div class="wheel-backdrop" data-action="wheel-backdrop"><section class="wheel-dialog" role="dialog" aria-modal="true" aria-labelledby="wheel-title" aria-describedby="wheel-description">
+    <button class="wheel-close" data-action="close-wheel" aria-label="關閉轉盤">×</button>
+    <div class="wheel-dialog-header"><p class="eyebrow eyebrow--dark">A LITTLE HELP DECIDING</p><h2 id="wheel-title">把選擇交給轉盤</h2><p id="wheel-description">從符合 <strong>${escapeHTML(budgetLabel)}</strong> ${state.categories.length || state.openOnly ? "與其他篩選條件" : "價位條件"}的 ${state.wheelShops.length} 家店中，替你挑一家。</p></div>
+    <div class="wheel-stage"><span class="wheel-pointer" aria-hidden="true"></span><canvas id="shop-wheel" class="shop-wheel" width="560" height="560" role="img" aria-label="候選店家轉盤，共 ${state.wheelShops.length} 家店"></canvas><div class="wheel-hub" aria-hidden="true"><span>中大</span><small>食刻</small></div></div>
+    <div id="wheel-result-slot" class="wheel-result-slot" aria-live="polite">${wheelResultMarkup(state.wheelResult)}</div>
+    <button class="button button--accent wheel-spin-button" data-action="spin-wheel" ${state.wheelSpinning ? "disabled" : ""}>${state.wheelSpinning ? "轉盤轉動中…" : state.wheelResult ? "再轉一次" : "開始轉動"}<span aria-hidden="true">✦</span></button>
+    <p class="wheel-candidates">候選店家：${state.wheelShops.map((shop) => escapeHTML(shop.name)).join("、")}</p>
+  </section></div>`);
+  drawWheel();
+  document.querySelector(".wheel-close")?.focus();
+}
+
+function drawWheel() {
+  const canvas = document.querySelector("#shop-wheel");
+  if (!canvas || !state.wheelShops.length) return;
+  const context = canvas.getContext("2d");
+  const center = canvas.width / 2;
+  const radius = center - 8;
+  const slice = (Math.PI * 2) / state.wheelShops.length;
+  const colors = ["#245b4a", "#e48a58", "#7c9a72", "#d9ad66", "#466c67", "#c97754", "#97a979", "#bd8a56"];
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  state.wheelShops.forEach((shop, index) => {
+    const start = -Math.PI / 2 + index * slice;
+    const end = start + slice;
+    context.beginPath();
+    context.moveTo(center, center);
+    context.arc(center, center, radius, start, end);
+    context.closePath();
+    context.fillStyle = colors[index % colors.length];
+    context.fill();
+    context.lineWidth = 5;
+    context.strokeStyle = "#fffaf0";
+    context.stroke();
+
+    const middle = start + slice / 2;
+    const labelRadius = state.wheelShops.length > 10 ? radius * 0.59 : radius * 0.62;
+    context.save();
+    context.translate(center + Math.cos(middle) * labelRadius, center + Math.sin(middle) * labelRadius);
+    let textRotation = middle + Math.PI / 2;
+    const normalized = ((middle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (normalized > Math.PI / 2 && normalized < Math.PI * 1.5) textRotation -= Math.PI;
+    context.rotate(textRotation);
+    context.fillStyle = "#fffdf8";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    const fontSize = state.wheelShops.length > 10 ? 15 : state.wheelShops.length > 7 ? 17 : 20;
+    context.font = `700 ${fontSize}px 'Noto Sans TC', sans-serif`;
+    const label = shop.name.length > 9 ? `${shop.name.slice(0, 8)}…` : shop.name;
+    context.fillText(label, 0, 0, radius * 0.52);
+    context.restore();
+  });
+  canvas.style.transition = "none";
+  canvas.style.transform = `rotate(${state.wheelRotation}deg)`;
+  requestAnimationFrame(() => { if (canvas.isConnected) canvas.style.transition = ""; });
+}
+
+function finishWheelSpin() {
+  if (!state.wheelSpinning) return;
+  state.wheelSpinning = false;
+  const slot = document.querySelector("#wheel-result-slot");
+  if (slot) slot.innerHTML = wheelResultMarkup(state.wheelResult);
+  const button = document.querySelector('[data-action="spin-wheel"]');
+  if (button) { button.disabled = false; button.innerHTML = '再轉一次<span aria-hidden="true">✦</span>'; }
+  if (state.wheelResult) showToast(`轉到「${state.wheelResult.name}」，今天就吃這家！`);
 }
 
 function shopCard(shop, index) {
@@ -282,6 +360,55 @@ app.addEventListener("click", async (event) => {
   const control = event.target.closest("[data-action]");
   if (!control) return;
   const { action, value, id } = control.dataset;
+  if (action === "wheel-backdrop") {
+    if (event.target === control) { state.wheelOpen = false; state.wheelSpinning = false; return renderHome(); }
+    return;
+  }
+  if (action === "close-wheel") { state.wheelOpen = false; state.wheelSpinning = false; return renderHome(); }
+  if (action === "open-wheel") {
+    if (state.budget === "all") return showToast("先選擇一個價位，再轉盤幫你挑店家。");
+    state.wheelShops = filterAndSortShops(await shopRepository.list(), state, state.origin);
+    if (state.wheelShops.length < 2) return showToast("目前符合條件的店家不足兩家，無法轉盤選擇。");
+    state.wheelOpen = true;
+    state.wheelResult = null;
+    state.wheelRotation = 0;
+    state.wheelSpinning = false;
+    return renderHome();
+  }
+  if (action === "spin-wheel") {
+    if (state.wheelSpinning || state.wheelShops.length < 2) return;
+    const selectedIndex = Math.floor(Math.random() * state.wheelShops.length);
+    const sectorCenter = -90 + (selectedIndex + 0.5) * (360 / state.wheelShops.length);
+    const currentAngle = ((sectorCenter + state.wheelRotation) % 360 + 360) % 360;
+    const pointerAngle = 270;
+    const correction = (pointerAngle - currentAngle + 360) % 360;
+    const rotations = 5 + Math.floor(Math.random() * 3);
+    const nextRotation = state.wheelRotation + rotations * 360 + correction;
+    const canvas = document.querySelector("#shop-wheel");
+    if (!canvas) return;
+    state.wheelResult = state.wheelShops[selectedIndex];
+    state.wheelRotation = nextRotation;
+    state.wheelSpinning = true;
+    control.disabled = true;
+    control.innerHTML = '轉盤轉動中…<span aria-hidden="true">✦</span>';
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    canvas.style.transition = reducedMotion ? "transform 1ms linear" : "transform 5.2s cubic-bezier(.12,.78,.08,1)";
+    canvas.style.transform = `rotate(${nextRotation}deg)`;
+    const onEnd = (animationEvent) => {
+      if (animationEvent.propertyName !== "transform") return;
+      canvas.removeEventListener("transitionend", onEnd);
+      finishWheelSpin();
+    };
+    canvas.addEventListener("transitionend", onEnd);
+    window.setTimeout(finishWheelSpin, reducedMotion ? 100 : 5600);
+    return;
+  }
+  if (action === "open-picked-shop") {
+    state.wheelOpen = false;
+    state.wheelSpinning = false;
+    location.hash = `#/shop/${encodeURIComponent(id)}`;
+    return;
+  }
   if (action === "budget") { state.budget = value; return renderHome(); }
   if (action === "category") {
     state.categories = state.categories.includes(value) ? state.categories.filter((item) => item !== value) : [...state.categories, value];
@@ -355,5 +482,12 @@ app.addEventListener("submit", async (event) => {
 });
 
 window.addEventListener("hashchange", route);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.wheelOpen) {
+    state.wheelOpen = false;
+    state.wheelSpinning = false;
+    renderHome();
+  }
+});
 if (!location.hash) location.hash = "#/";
 route();
