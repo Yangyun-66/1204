@@ -8,7 +8,7 @@ const toast = document.querySelector("#toast");
 const state = {
   budget: "all", categories: [], openOnly: false,
   origin: CAMPUS_GATE, locationMode: "gate", formDraft: null,
-  wheelOpen: false, wheelShops: [], wheelResult: null, wheelRotation: 0, wheelSpinning: false
+  wheelOpen: false, wheelShops: [], wheelResult: null, wheelRotation: 0, wheelSpinning: false, wheelAnimationFrame: null
 };
 
 const PRICE_FILTERS = [
@@ -124,17 +124,18 @@ function renderWheelDialog() {
   document.querySelector(".wheel-close")?.focus();
 }
 
-function drawWheel() {
+function drawWheel(rotationDegrees = state.wheelRotation) {
   const canvas = document.querySelector("#shop-wheel");
   if (!canvas || !state.wheelShops.length) return;
   const context = canvas.getContext("2d");
   const center = canvas.width / 2;
   const radius = center - 8;
   const slice = (Math.PI * 2) / state.wheelShops.length;
+  const rotation = rotationDegrees * Math.PI / 180;
   const colors = ["#245b4a", "#e48a58", "#7c9a72", "#d9ad66", "#466c67", "#c97754", "#97a979", "#bd8a56"];
   context.clearRect(0, 0, canvas.width, canvas.height);
   state.wheelShops.forEach((shop, index) => {
-    const start = -Math.PI / 2 + index * slice;
+    const start = -Math.PI / 2 + rotation + index * slice;
     const end = start + slice;
     context.beginPath();
     context.moveTo(center, center);
@@ -150,10 +151,6 @@ function drawWheel() {
     const labelRadius = state.wheelShops.length > 10 ? radius * 0.59 : radius * 0.62;
     context.save();
     context.translate(center + Math.cos(middle) * labelRadius, center + Math.sin(middle) * labelRadius);
-    let textRotation = middle + Math.PI / 2;
-    const normalized = ((middle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    if (normalized > Math.PI / 2 && normalized < Math.PI * 1.5) textRotation -= Math.PI;
-    context.rotate(textRotation);
     context.fillStyle = "#fffdf8";
     context.textAlign = "center";
     context.textBaseline = "middle";
@@ -163,14 +160,37 @@ function drawWheel() {
     context.fillText(label, 0, 0, radius * 0.52);
     context.restore();
   });
-  canvas.style.transition = "none";
-  canvas.style.transform = `rotate(${state.wheelRotation}deg)`;
-  requestAnimationFrame(() => { if (canvas.isConnected) canvas.style.transition = ""; });
+}
+
+function animateWheelSpin(canvas, startRotation, targetRotation) {
+  const startTime = performance.now();
+  const duration = 5200;
+  const drawFrame = (now) => {
+    if (!state.wheelSpinning || !canvas.isConnected) return;
+    const progress = Math.min((now - startTime) / duration, 1);
+    const easedProgress = 1 - Math.pow(1 - progress, 4);
+    drawWheel(startRotation + (targetRotation - startRotation) * easedProgress);
+    if (progress < 1) {
+      state.wheelAnimationFrame = requestAnimationFrame(drawFrame);
+      return;
+    }
+    state.wheelAnimationFrame = null;
+    finishWheelSpin();
+  };
+  state.wheelAnimationFrame = requestAnimationFrame(drawFrame);
+}
+
+function stopWheelSpin() {
+  state.wheelSpinning = false;
+  if (state.wheelAnimationFrame !== null) cancelAnimationFrame(state.wheelAnimationFrame);
+  state.wheelAnimationFrame = null;
 }
 
 function finishWheelSpin() {
   if (!state.wheelSpinning) return;
   state.wheelSpinning = false;
+  state.wheelAnimationFrame = null;
+  drawWheel(state.wheelRotation);
   const slot = document.querySelector("#wheel-result-slot");
   if (slot) slot.innerHTML = wheelResultMarkup(state.wheelResult);
   const button = document.querySelector('[data-action="spin-wheel"]');
@@ -361,10 +381,10 @@ app.addEventListener("click", async (event) => {
   if (!control) return;
   const { action, value, id } = control.dataset;
   if (action === "wheel-backdrop") {
-    if (event.target === control) { state.wheelOpen = false; state.wheelSpinning = false; return renderHome(); }
+    if (event.target === control) { state.wheelOpen = false; stopWheelSpin(); return renderHome(); }
     return;
   }
-  if (action === "close-wheel") { state.wheelOpen = false; state.wheelSpinning = false; return renderHome(); }
+  if (action === "close-wheel") { state.wheelOpen = false; stopWheelSpin(); return renderHome(); }
   if (action === "open-wheel") {
     if (state.budget === "all") return showToast("先選擇一個價位，再轉盤幫你挑店家。");
     state.wheelShops = filterAndSortShops(await shopRepository.list(), state, state.origin);
@@ -372,7 +392,7 @@ app.addEventListener("click", async (event) => {
     state.wheelOpen = true;
     state.wheelResult = null;
     state.wheelRotation = 0;
-    state.wheelSpinning = false;
+    stopWheelSpin();
     return renderHome();
   }
   if (action === "spin-wheel") {
@@ -383,6 +403,7 @@ app.addEventListener("click", async (event) => {
     const pointerAngle = 270;
     const correction = (pointerAngle - currentAngle + 360) % 360;
     const rotations = 5 + Math.floor(Math.random() * 3);
+    const startRotation = state.wheelRotation;
     const nextRotation = state.wheelRotation + rotations * 360 + correction;
     const canvas = document.querySelector("#shop-wheel");
     if (!canvas) return;
@@ -392,20 +413,19 @@ app.addEventListener("click", async (event) => {
     control.disabled = true;
     control.innerHTML = '轉盤轉動中…<span aria-hidden="true">✦</span>';
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    canvas.style.transition = reducedMotion ? "transform 1ms linear" : "transform 5.2s cubic-bezier(.12,.78,.08,1)";
-    canvas.style.transform = `rotate(${nextRotation}deg)`;
-    const onEnd = (animationEvent) => {
-      if (animationEvent.propertyName !== "transform") return;
-      canvas.removeEventListener("transitionend", onEnd);
+    if (reducedMotion) {
+      state.wheelRotation = nextRotation;
+      drawWheel(nextRotation);
       finishWheelSpin();
-    };
-    canvas.addEventListener("transitionend", onEnd);
-    window.setTimeout(finishWheelSpin, reducedMotion ? 100 : 5600);
+      return;
+    }
+    state.wheelRotation = nextRotation;
+    animateWheelSpin(canvas, startRotation, nextRotation);
     return;
   }
   if (action === "open-picked-shop") {
     state.wheelOpen = false;
-    state.wheelSpinning = false;
+    stopWheelSpin();
     location.hash = `#/shop/${encodeURIComponent(id)}`;
     return;
   }
@@ -485,7 +505,7 @@ window.addEventListener("hashchange", route);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && state.wheelOpen) {
     state.wheelOpen = false;
-    state.wheelSpinning = false;
+    stopWheelSpin();
     renderHome();
   }
 });

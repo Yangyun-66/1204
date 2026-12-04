@@ -449,7 +449,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .wheel-dialog-header p:last-child { margin: 8px 0 5px; color: #828a82; font-size: 11px; line-height: 1.7; }
 .wheel-dialog-header p strong { color: #b6744c; }
 .wheel-stage { position: relative; width: min(360px, 82vw); aspect-ratio: 1; margin: 7px auto 11px; }
-.shop-wheel { display: block; width: 100%; height: 100%; overflow: visible; border-radius: 50%; filter: drop-shadow(0 8px 12px rgba(44, 57, 42, .19)); transform: rotate(0deg); }
+.shop-wheel { display: block; width: 100%; height: 100%; overflow: visible; border-radius: 50%; filter: drop-shadow(0 8px 12px rgba(44, 57, 42, .19)); }
 .wheel-pointer { position: absolute; z-index: 2; top: -4px; left: 50%; width: 0; height: 0; border-right: 15px solid transparent; border-bottom: 0; border-left: 15px solid transparent; border-top: 28px solid #e27e4f; filter: drop-shadow(0 3px 2px rgba(75, 43, 28, .22)); transform: translateX(-50%); }
 .wheel-hub { position: absolute; z-index: 1; top: 50%; left: 50%; width: 66px; height: 66px; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 5px solid #fffaf1; border-radius: 50%; background: #fffdf6; color: var(--green); box-shadow: 0 2px 8px rgba(40,55,42,.23); transform: translate(-50%, -50%); }
 .wheel-hub span { font-size: 17px; font-weight: 800; line-height: 1; }
