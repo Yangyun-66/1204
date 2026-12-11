@@ -1,4 +1,4 @@
-import { DEMO_SHOPS } from "./mock-data.js";
+import { DEMO_SHOPS } from "./mock-data.js?v=student-offers-reviews-2";
 
 const STORAGE_KEY = "campus-food-demo-shops-v1";
 
@@ -23,7 +23,7 @@ export class MockShopRepository {
         return {
           ...defaults,
           ...shop,
-          studentOffer: "studentOffer" in shop ? shop.studentOffer : defaults?.studentOffer ?? null,
+          studentOffer: shop.studentOffer && typeof shop.studentOffer === "object" ? shop.studentOffer : defaults?.studentOffer ?? null,
           reviews: Array.isArray(shop.reviews) ? shop.reviews : []
         };
       });
