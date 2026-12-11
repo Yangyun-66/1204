@@ -5,7 +5,8 @@ export const DEMO_SHOPS = [
     id: "noodle-corner", name: "轉角麵所", address: "中央大學校內・示範資料", location: { lat: 24.9692, lng: 121.1929 }, averageSpend: 95,
     categories: ["noodle"], weeklyHours: [{ start: "11:00", end: "20:30" }, { start: "11:00", end: "20:30" }, { start: "11:00", end: "20:30" }, { start: "11:00", end: "20:30" }, { start: "11:00", end: "20:30" }, { start: "12:00", end: "19:00" }, null],
     temporaryStatus: "none", temporaryStatusDate: null, published: true, updatedAt: new Date().toISOString(),
-    menuItems: [{ id: "n1", name: "招牌乾拌麵", price: 85, category: "麵食", note: "可調整辣度", available: true }, { id: "n2", name: "餛飩湯麵", price: 105, category: "麵食", note: "", available: true }]
+    menuItems: [{ id: "n1", name: "招牌乾拌麵", price: 85, category: "麵食", note: "可調整辣度", available: true }, { id: "n2", name: "餛飩湯麵", price: 105, category: "麵食", note: "", available: true }],
+    studentOffer: { active: true, title: "憑學生證免費加溏心蛋", description: "內用消費滿 NT$80，結帳前出示學生證與 App 優惠碼。", code: "NCU-EGG-01" }, reviews: []
   },
   {
     id: "grain-and-day", name: "禾日飯堂", address: "中央大學校內・示範資料", location: { lat: 24.9701, lng: 121.1954 }, averageSpend: 125,
@@ -17,13 +18,15 @@ export const DEMO_SHOPS = [
     id: "little-west", name: "小西餐桌", address: "中央大學校內・示範資料", location: { lat: 24.9676, lng: 121.1918 }, averageSpend: 175,
     categories: ["western", "rice"], weeklyHours: [{ start: "11:30", end: "20:00" }, { start: "11:30", end: "20:00" }, null, { start: "11:30", end: "20:00" }, { start: "11:30", end: "20:00" }, { start: "12:00", end: "20:00" }, { start: "12:00", end: "18:00" }],
     temporaryStatus: "none", temporaryStatusDate: null, published: true, updatedAt: new Date().toISOString(),
-    menuItems: [{ id: "w1", name: "香草烤雞義大利麵", price: 185, category: "西式", note: "", available: true }, { id: "w2", name: "香煎菇菇飯", price: 165, category: "飯食", note: "素食", available: true }]
+    menuItems: [{ id: "w1", name: "香草烤雞義大利麵", price: 185, category: "西式", note: "", available: true }, { id: "w2", name: "香煎菇菇飯", price: 165, category: "飯食", note: "素食", available: true }],
+    studentOffer: { active: true, title: "學生證享 9 折", description: "內用餐點結帳享優惠，點餐前出示學生證與 App 優惠碼。", code: "NCU-90-02" }, reviews: []
   },
   {
     id: "late-bowl", name: "晚安丼屋", address: "中央大學後門商圈・示範資料", location: { lat: 24.9654, lng: 121.1971 }, averageSpend: 145,
     categories: ["rice"], weeklyHours: [{ start: "17:00", end: "01:00" }, { start: "17:00", end: "01:00" }, { start: "17:00", end: "01:00" }, { start: "17:00", end: "01:00" }, { start: "17:00", end: "02:00" }, { start: "17:00", end: "02:00" }, { start: "17:00", end: "00:30" }],
     temporaryStatus: "none", temporaryStatusDate: null, published: true, updatedAt: new Date().toISOString(),
-    menuItems: [{ id: "l1", name: "炙燒豬肉丼", price: 145, category: "丼飯", note: "", available: true }, { id: "l2", name: "唐揚雞丼", price: 155, category: "丼飯", note: "", available: true }]
+    menuItems: [{ id: "l1", name: "炙燒豬肉丼", price: 145, category: "丼飯", note: "", available: true }, { id: "l2", name: "唐揚雞丼", price: 155, category: "丼飯", note: "", available: true }],
+    studentOffer: { active: true, title: "出示學生證加送小菜", description: "每份主餐可兌換一份季節小菜，並出示 App 優惠碼。", code: "NCU-SIDE-03" }, reviews: []
   },
   {
     id: "pasta-lane", name: "巷口義麵", address: "中央大學後門商圈・示範資料", location: { lat: 24.9663, lng: 121.1988 }, averageSpend: 150,
@@ -41,7 +44,8 @@ export const DEMO_SHOPS = [
     id: "garden-cafe", name: "青禾小食堂", address: "中央大學校內・示範資料", location: { lat: 24.9714, lng: 121.1935 }, averageSpend: 78,
     categories: ["rice", "noodle"], weeklyHours: [{ start: "08:00", end: "17:00" }, { start: "08:00", end: "17:00" }, { start: "08:00", end: "17:00" }, { start: "08:00", end: "17:00" }, { start: "08:00", end: "17:00" }, { start: "09:00", end: "14:00" }, null],
     temporaryStatus: "none", temporaryStatusDate: null, published: true, updatedAt: new Date().toISOString(),
-    menuItems: [{ id: "gh1", name: "家常滷肉飯", price: 70, category: "飯食", note: "", available: true }, { id: "gh2", name: "乾麵加蛋", price: 75, category: "麵食", note: "", available: true }]
+    menuItems: [{ id: "gh1", name: "家常滷肉飯", price: 70, category: "飯食", note: "", available: true }, { id: "gh2", name: "乾麵加蛋", price: 75, category: "麵食", note: "", available: true }],
+    studentOffer: { active: true, title: "學生證主食免費加量", description: "限內用主食加量一次，點餐時出示學生證與 App 優惠碼。", code: "NCU-MORE-04" }, reviews: []
   },
   {
     id: "corner-pizza", name: "小圓角披薩", address: "中央大學後門商圈・示範資料", location: { lat: 24.9636, lng: 121.1997 }, averageSpend: 220,
