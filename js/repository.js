@@ -15,7 +15,20 @@ export class MockShopRepository {
       return initial;
     }
     try {
-      return JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) throw new Error("店家資料格式不正確");
+      const demoById = new Map(DEMO_SHOPS.map((shop) => [shop.id, shop]));
+      const shops = parsed.map((shop) => {
+        const defaults = demoById.get(shop.id);
+        return {
+          ...defaults,
+          ...shop,
+          studentOffer: "studentOffer" in shop ? shop.studentOffer : defaults?.studentOffer ?? null,
+          reviews: Array.isArray(shop.reviews) ? shop.reviews : []
+        };
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(shops));
+      return shops;
     } catch {
       localStorage.removeItem(STORAGE_KEY);
       return clone(DEMO_SHOPS);
@@ -29,12 +42,28 @@ export class MockShopRepository {
   async save(shop) {
     const shops = await this.list();
     const now = new Date().toISOString();
-    const next = { ...shop, updatedAt: now };
     const index = shops.findIndex((item) => item.id === shop.id);
+    const previous = index === -1 ? null : shops[index];
+    const next = {
+      ...previous,
+      ...shop,
+      studentOffer: "studentOffer" in shop ? shop.studentOffer : previous?.studentOffer ?? null,
+      reviews: Array.isArray(shop.reviews) ? shop.reviews : previous?.reviews || [],
+      updatedAt: now
+    };
     if (index === -1) shops.unshift(next);
     else shops[index] = next;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(shops));
     return next;
+  }
+
+  async addReview(id, review) {
+    const shops = await this.list();
+    const index = shops.findIndex((shop) => shop.id === id);
+    if (index === -1) throw new Error("找不到這間店家");
+    shops[index] = { ...shops[index], reviews: [...(shops[index].reviews || []), review] };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(shops));
+    return review;
   }
 
   async update(id, patch) {

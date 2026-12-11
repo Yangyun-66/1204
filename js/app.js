@@ -8,13 +8,22 @@ const toast = document.querySelector("#toast");
 const state = {
   budget: "all", categories: [], openOnly: false,
   origin: CAMPUS_GATE, locationMode: "gate", formDraft: null,
-  wheelOpen: false, wheelShops: [], wheelResult: null, wheelRotation: 0, wheelSpinning: false, wheelAnimationFrame: null
+  wheelOpen: false, wheelShops: [], wheelResult: null, wheelRotation: 0, wheelSpinning: false, wheelAnimationFrame: null,
+  couponShopId: null, reviewShopId: null, reviewTags: []
 };
 
 const PRICE_FILTERS = [
   ["all", "全部價位"], ["under80", "$80 以下"], ["81to150", "$81–150"], ["over150", "$151 以上"]
 ];
 const CATEGORY_KEYS = Object.keys(CATEGORY_LABELS);
+const REVIEW_TAGS = [
+  { label: "#必點推薦", kind: "must" }, { label: "#份量超大", kind: "must" },
+  { label: "#老闆很熱情", kind: "must" }, { label: "#冷氣很強", kind: "must" },
+  { label: "#價格實在", kind: "must" }, { label: "#出餐快速", kind: "must" },
+  { label: "#要等很久", kind: "avoid" }, { label: "#偏油", kind: "avoid" },
+  { label: "#空間擁擠", kind: "avoid" }, { label: "#份量偏少", kind: "avoid" },
+  { label: "#容易售完", kind: "avoid" }
+];
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -95,6 +104,8 @@ async function renderHome() {
         </div>
         <div class="hero-art" aria-hidden="true"><div class="sun-disc"></div>${foodIllustration(["rice"], 99)}<span class="art-spark spark-a">✳</span><span class="art-spark spark-b">✦</span><span class="art-note">GOOD FOOD<br>NEAR YOU</span></div>
       </section>
+
+      ${studentOfferSection(all)}
 
       <section class="filter-panel" aria-label="店家篩選條件">
         <div class="filter-panel-head"><div><p class="eyebrow eyebrow--dark">YOUR CRAVING, YOUR CALL</p><h2>挑選今天的好味道</h2></div><button class="text-button" data-action="clear-filters">清除條件 <span aria-hidden="true">↺</span></button></div>
@@ -217,8 +228,58 @@ function shopCard(shop, index) {
     <a class="shop-card-link" href="#/shop/${encodeURIComponent(shop.id)}" aria-label="查看${escapeHTML(shop.name)}詳情">
       <div class="shop-card-art shop-art--${index % 4}"><span class="shop-art-number">${String(index + 1).padStart(2, "0")}</span><span class="shop-art-stamp">${CATEGORY_LABELS[shop.categories[0]] || "好味"}</span>${foodIllustration(shop.categories, index, shop.id)}<span class="shop-art-caption">A GOOD BITE<br>AROUND CAMPUS</span></div>
       <div class="shop-card-body"><div class="card-title-row"><h3>${escapeHTML(shop.name)}</h3>${shopStatus(shop)}</div><p class="shop-price">平均消費 <strong>${money(shop.averageSpend)}</strong></p><div class="shop-card-bottom"><div class="tag-row">${categoryPills(shop.categories)}</div><span class="distance-label">⌖ ${formatDistance(shop.distance)}</span></div></div>
+      ${shop.studentOffer?.active ? `<div class="shop-offer-line"><span aria-hidden="true">✦</span>${escapeHTML(shop.studentOffer.title)}</div>` : ""}
     </a>
   </article>`;
+}
+
+function studentOfferSection(shops) {
+  const offers = shops.filter((shop) => shop.published && shop.studentOffer?.active);
+  return `<section class="student-offers" aria-labelledby="student-offers-title">
+    <div class="student-offers-heading"><div><p class="eyebrow eyebrow--dark">STUDENT PERKS</p><h2 id="student-offers-title">學生證優惠專區 <span>${offers.length} 家</span></h2><p>點進店家詳情，出示學生證與 App 優惠碼。</p></div><span class="student-offers-mark" aria-hidden="true">✦</span></div>
+    ${offers.length ? `<div class="offer-grid">${offers.map((shop) => `<a class="offer-tile" href="#/shop/${encodeURIComponent(shop.id)}"><span class="offer-tile-shop">${escapeHTML(shop.name)}</span><strong>${escapeHTML(shop.studentOffer.title)}</strong><span class="offer-tile-bottom"><span>${shop.studentOffer.code ? "App 數位券" : "憑學生證"}</span><span>查看優惠　→</span></span></a>`).join("")}</div>` : `<div class="offer-empty">目前沒有合作優惠，之後有新優惠會在這裡更新。</div>`}
+    <p class="offer-demo-note">示範優惠供介面展示，實際合作與兌換方式請以店家公告為準。</p>
+  </section>`;
+}
+
+function offerDetailMarkup(shop) {
+  const offer = shop.studentOffer;
+  if (!offer?.active) return "";
+  const revealed = state.couponShopId === shop.id;
+  return `<section class="detail-card offer-detail-card" aria-labelledby="offer-title-${escapeHTML(shop.id)}">
+    <div class="section-title"><span class="section-icon section-icon--offer">✦</span><div><p class="eyebrow eyebrow--dark">STUDENT PERK · DEMO</p><h2 id="offer-title-${escapeHTML(shop.id)}">學生證專屬優惠</h2></div><span class="offer-demo-badge">示範優惠</span></div>
+    <div class="offer-detail-copy"><h3>${escapeHTML(offer.title)}</h3><p>${escapeHTML(offer.description)}</p></div>
+    ${offer.code ? revealed ? `<div class="coupon-ticket" role="status"><span>APP 數位優惠碼</span><strong>${escapeHTML(offer.code)}</strong><small>結帳前同時出示有效學生證與此畫面；示範版尚未串接店家核銷。</small></div><button class="button button--light coupon-hide-button" type="button" data-action="toggle-coupon" data-id="${escapeHTML(shop.id)}">收起優惠券</button>` : `<button class="button button--accent" type="button" data-action="toggle-coupon" data-id="${escapeHTML(shop.id)}">出示 App 優惠券 <span aria-hidden="true">→</span></button>` : `<p class="offer-card-rule">使用時請向店家出示有效學生證。</p>`}
+    <p class="offer-demo-note">目前為展示用優惠資料，並非已確認的店家合作。</p>
+  </section>`;
+}
+
+function reviewTagSummary(reviews, kind) {
+  const counts = new Map();
+  for (const review of reviews) for (const label of review.tags || []) counts.set(label, (counts.get(label) || 0) + 1);
+  return REVIEW_TAGS.filter((tag) => tag.kind === kind && counts.has(tag.label))
+    .sort((a, b) => counts.get(b.label) - counts.get(a.label))
+    .map((tag) => `<span class="review-summary-tag review-summary-tag--${kind}">${escapeHTML(tag.label)} <small>${counts.get(tag.label)}</small></span>`).join("");
+}
+
+function reviewDateLabel(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("zh-TW", { year: "numeric", month: "numeric", day: "numeric" });
+}
+
+function reviewsMarkup(shop) {
+  const reviews = Array.isArray(shop.reviews) ? [...shop.reviews].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : [];
+  const selectedTags = state.reviewShopId === shop.id ? state.reviewTags : [];
+  const tagButtons = (kind) => REVIEW_TAGS.filter((tag) => tag.kind === kind).map((tag) => `<button class="review-pick ${selectedTags.includes(tag.label) ? "is-selected" : ""}" type="button" data-action="review-tag" data-shop-id="${escapeHTML(shop.id)}" data-tag="${escapeHTML(tag.label)}" aria-pressed="${selectedTags.includes(tag.label)}">${escapeHTML(tag.label)}</button>`).join("");
+  return `<section class="reviews-panel" aria-labelledby="reviews-title">
+    <div class="reviews-heading"><div><p class="eyebrow eyebrow--dark">STUDENT VOICES</p><h2 id="reviews-title">匿名真實評價 <span class="result-count">${reviews.length}</span></h2><p>用幾個標籤，分享這家店的真實感受。</p></div><span class="review-anon-mark" aria-hidden="true">◌</span></div>
+    ${reviews.length ? `<div class="review-summary"><div class="review-summary-group"><strong>必點</strong>${reviewTagSummary(reviews, "must") || `<span class="muted-text">還沒有標籤</span>`}</div><div class="review-summary-group"><strong>避雷</strong>${reviewTagSummary(reviews, "avoid") || `<span class="muted-text">還沒有標籤</span>`}</div></div><div class="review-list">${reviews.map((review) => `<article class="review-entry"><div class="review-entry-top"><strong>匿名同學</strong><time datetime="${escapeHTML(review.createdAt || "")}">${escapeHTML(reviewDateLabel(review.createdAt))}</time></div><div class="review-entry-tags">${(review.tags || []).map((label) => { const tag = REVIEW_TAGS.find((item) => item.label === label); return `<span class="review-summary-tag review-summary-tag--${tag?.kind === "avoid" ? "avoid" : "must"}">${escapeHTML(label)}</span>`; }).join("")}</div>${review.note ? `<p>${escapeHTML(review.note)}</p>` : ""}</article>`).join("")}</div>` : `<div class="review-empty"><span aria-hidden="true">✳</span><strong>還沒有同學留下評價</strong><p>成為第一位分享用餐心得的人。</p></div>`}
+    <form id="review-form" class="review-form" data-shop-id="${escapeHTML(shop.id)}">
+      <fieldset class="review-tag-field"><legend>先選標籤 <span>最多 5 個，至少 1 個</span></legend><div class="review-tag-group"><strong>必點感受</strong><div class="review-pick-row">${tagButtons("must")}</div></div><div class="review-tag-group"><strong>避雷提醒</strong><div class="review-pick-row">${tagButtons("avoid")}</div></div></fieldset>
+      <label class="review-note-label">補充一句（選填）<textarea name="note" maxlength="120" rows="2" placeholder="不需要寫姓名或聯絡方式"></textarea></label>
+      <div class="review-form-footer"><p>不必登入、不收姓名；此示範版只會把評價存到目前瀏覽器。</p><button class="button button--dark" type="submit">匿名送出 <span aria-hidden="true">→</span></button></div>
+    </form>
+  </section>`;
 }
 
 function weeklyHoursMarkup(shop) {
@@ -229,6 +290,8 @@ function weeklyHoursMarkup(shop) {
 }
 
 async function renderDetail(id) {
+  if (state.reviewShopId !== id) { state.reviewShopId = id; state.reviewTags = []; }
+  if (state.couponShopId !== id) state.couponShopId = null;
   const shop = await shopRepository.get(id);
   if (!shop || !shop.published) {
     app.innerHTML = `${header()}<main class="page-shell"><div class="empty-state detail-missing"><span class="empty-icon">⌕</span><h2>找不到這間店家</h2><a class="button button--dark" href="#/">回到店家列表</a></div></main>`;
@@ -241,6 +304,8 @@ async function renderDetail(id) {
       <div class="detail-intro"><p class="eyebrow eyebrow--dark">CAMPUS FOOD SPOT</p><h1>${escapeHTML(shop.name)}</h1><div class="detail-status-row">${shopStatus(shop)}<span class="detail-price-label">${priceLabel(shop.averageSpend)}</span></div><p class="detail-address"><span>⌖</span>${escapeHTML(shop.address)}</p><div class="tag-row detail-tags">${categoryPills(shop.categories)}</div><a class="button button--accent map-button" href="${mapsUrl(shop)}" target="_blank" rel="noopener noreferrer">在 Google Maps 查看 <span aria-hidden="true">↗</span></a></div></section>
     <div class="detail-columns"><section class="detail-card"><div class="section-title"><span class="section-icon">◷</span><div><p class="eyebrow eyebrow--dark">OPENING HOURS</p><h2>營業時間</h2></div></div>${weeklyHoursMarkup(shop)}</section>
       <section class="detail-card menu-card"><div class="section-title"><span class="section-icon">✳</span><div><p class="eyebrow eyebrow--dark">ON THE MENU</p><h2>菜單</h2></div></div>${menu.length ? `<div class="menu-list">${menu.map((item) => `<div class="menu-row ${item.available ? "" : "menu-row--unavailable"}"><div><h3>${escapeHTML(item.name)}${item.available ? "" : `<span class="unavailable-label">暫停供應</span>`}</h3><p>${escapeHTML(item.category || "")} ${item.note ? `· ${escapeHTML(item.note)}` : ""}</p></div><strong>${money(item.price)}</strong></div>`).join("")}</div>` : `<p class="muted-text">目前尚未提供菜單。</p>`}</section></div>
+    ${offerDetailMarkup(shop)}
+    ${reviewsMarkup(shop)}
     <p class="updated-note">資料最後更新：${formatDateTime(shop.updatedAt)}</p><p class="demo-notice"><span aria-hidden="true">ⓘ</span> 本頁為示範店家資料，非實際店家或營業資訊。</p>
   </main>`;
 }
@@ -271,7 +336,8 @@ async function renderAdmin() {
 function blankDraft() {
   return {
     id: "", name: "", address: "", lat: "24.9684", lng: "121.1947", averageSpend: "100", categories: ["noodle"],
-    weeklyHours: Array(7).fill(null), temporaryStatus: "none", published: true, menuItems: [{ id: crypto.randomUUID(), name: "", price: "", category: "", note: "", available: true }]
+    weeklyHours: Array(7).fill(null), temporaryStatus: "none", published: true, studentOffer: null, reviews: [],
+    menuItems: [{ id: crypto.randomUUID(), name: "", price: "", category: "", note: "", available: true }]
   };
 }
 
@@ -292,6 +358,7 @@ function currentDraftFromForm() {
     id: data.get("id") || "", name: data.get("name") || "", address: data.get("address") || "",
     lat: data.get("lat") || "", lng: data.get("lng") || "", averageSpend: data.get("averageSpend") || "",
     categories: data.getAll("categories"), published: form.elements.published.checked,
+    studentOffer: { active: form.elements.offerActive.checked, title: data.get("offerTitle") || "", description: data.get("offerDescription") || "", code: data.get("offerCode") || "" },
     weeklyHours: WEEKDAYS.map((_, index) => form.elements[`closed-${index}`].checked ? null : { start: data.get(`start-${index}`) || "", end: data.get(`end-${index}`) || "" }),
     menuItems: [...form.querySelectorAll(".menu-editor-row")].map((row) => ({
       id: row.dataset.menuId, name: row.querySelector('[data-menu-field="name"]').value,
@@ -315,6 +382,7 @@ async function renderShopForm() {
       </section>
       <section class="form-card"><div class="form-section-title"><span>02</span><div><h2>每週營業時間</h2><p>結束時間早於開始時間，即代表跨午夜營業。</p></div></div><div class="schedule-editor">${WEEKDAYS.map((day, index) => { const interval = draft.weeklyHours?.[index]; return `<div class="schedule-row"><strong>${day}</strong><label class="schedule-time"><span class="sr-only">${day}開始時間</span><input type="time" name="start-${index}" value="${escapeHTML(interval?.start || "11:00")}" ${interval ? "" : "disabled"}></label><span class="schedule-dash">—</span><label class="schedule-time"><span class="sr-only">${day}結束時間</span><input type="time" name="end-${index}" value="${escapeHTML(interval?.end || "20:00")}" ${interval ? "" : "disabled"}></label><label class="closed-check"><input type="checkbox" name="closed-${index}" data-action="closed-day" data-day="${index}" ${interval ? "" : "checked"}><span>公休</span></label></div>`; }).join("")}</div></section>
       <section class="form-card"><div class="form-section-title"><span>03</span><div><h2>文字菜單</h2><p>填寫名稱、價格與供應狀態；目前不支援菜單圖片。</p></div></div><div id="menu-editor" class="menu-editor">${draft.menuItems.map((item) => menuEditorRow(item)).join("")}</div><button class="add-menu-button" type="button" data-action="add-menu-item">＋ 新增菜單品項</button></section>
+      <section class="form-card"><div class="form-section-title"><span>04</span><div><h2>學生證優惠</h2><p>確認合作內容後再上架；優惠碼目前只作畫面展示，尚未串接核銷。</p></div></div><label class="publish-check"><input type="checkbox" name="offerActive" ${draft.studentOffer?.active ? "checked" : ""}><span><strong>顯示學生證優惠</strong><small>上架後會出現在首頁優惠專區。</small></span></label><div class="form-grid offer-form-grid"><label class="field field--wide">優惠內容<input name="offerTitle" maxlength="80" value="${escapeHTML(draft.studentOffer?.title || "")}" placeholder="例如：憑學生證加送小菜"></label><label class="field field--wide">使用方式與條件<textarea name="offerDescription" maxlength="180" rows="3" placeholder="例如：內用消費滿 100 元，點餐前出示學生證。">${escapeHTML(draft.studentOffer?.description || "")}</textarea></label><label class="field field--wide">App 優惠碼（選填）<input name="offerCode" maxlength="32" value="${escapeHTML(draft.studentOffer?.code || "")}" placeholder="例如：NCU-SIDE-01"></label></div></section>
       <div class="form-footer"><button type="button" class="button button--light" data-action="cancel-form">取消</button><button type="submit" class="button button--dark">儲存店家資料 <span aria-hidden="true">→</span></button></div>
     </form></main>`;
 }
@@ -360,6 +428,14 @@ async function saveShopForm(form) {
   const lat = Number(formData.get("lat"));
   const lng = Number(formData.get("lng"));
   if (![averageSpend, lat, lng].every(Number.isFinite) || averageSpend < 0 || lat < -90 || lat > 90 || lng < -180 || lng > 180) return showToast("請確認消費金額與座標格式正確。");
+  const offerTitle = String(formData.get("offerTitle") || "").trim();
+  const offerDescription = String(formData.get("offerDescription") || "").trim();
+  const offerCode = String(formData.get("offerCode") || "").trim();
+  const offerActive = form.elements.offerActive.checked;
+  if (offerActive && (!offerTitle || !offerDescription)) return showToast("上架學生證優惠時，請填寫優惠內容與使用方式。");
+  const studentOffer = offerTitle || offerDescription || offerCode
+    ? { active: offerActive, title: offerTitle, description: offerDescription, code: offerCode }
+    : null;
 
   const weeklyHours = WEEKDAYS.map((_, index) => {
     if (form.elements[`closed-${index}`].checked) return null;
@@ -383,7 +459,8 @@ async function saveShopForm(form) {
     id, name, address, location: { lat, lng }, averageSpend, categories, weeklyHours,
     temporaryStatus: state.formDraft?.temporaryStatus || "none",
     temporaryStatusDate: state.formDraft?.temporaryStatusDate || null,
-    menuItems, published: form.elements.published.checked
+    menuItems, published: form.elements.published.checked, studentOffer,
+    reviews: state.formDraft?.reviews || []
   });
   state.formDraft = null;
   location.hash = "#/admin";
@@ -441,6 +518,20 @@ app.addEventListener("click", async (event) => {
     state.wheelOpen = false;
     stopWheelSpin();
     location.hash = `#/shop/${encodeURIComponent(id)}`;
+    return;
+  }
+  if (action === "toggle-coupon") {
+    state.couponShopId = state.couponShopId === id ? null : id;
+    return renderDetail(id);
+  }
+  if (action === "review-tag") {
+    const tag = control.dataset.tag;
+    if (state.reviewShopId !== control.dataset.shopId) { state.reviewShopId = control.dataset.shopId; state.reviewTags = []; }
+    if (state.reviewTags.includes(tag)) state.reviewTags = state.reviewTags.filter((item) => item !== tag);
+    else if (state.reviewTags.length >= 5) return showToast("最多選擇 5 個標籤。");
+    else state.reviewTags = [...state.reviewTags, tag];
+    control.classList.toggle("is-selected", state.reviewTags.includes(tag));
+    control.setAttribute("aria-pressed", String(state.reviewTags.includes(tag)));
     return;
   }
   if (action === "budget") { state.budget = value; return renderHome(); }
@@ -509,10 +600,25 @@ app.addEventListener("change", (event) => {
 });
 
 app.addEventListener("submit", async (event) => {
-  if (event.target.id !== "shop-form") return;
-  event.preventDefault();
-  try { await saveShopForm(event.target); }
-  catch (error) { showToast(error.message || "儲存失敗，請檢查欄位。"); }
+  if (event.target.id === "shop-form") {
+    event.preventDefault();
+    try { await saveShopForm(event.target); }
+    catch (error) { showToast(error.message || "儲存失敗，請檢查欄位。"); }
+    return;
+  }
+  if (event.target.id === "review-form") {
+    event.preventDefault();
+    const shopId = event.target.dataset.shopId;
+    const tags = state.reviewShopId === shopId ? [...state.reviewTags] : [];
+    if (!tags.length) return showToast("請至少選一個必點或避雷標籤。");
+    const note = String(new FormData(event.target).get("note") || "").trim();
+    try {
+      await shopRepository.addReview(shopId, { id: crypto.randomUUID(), tags, note, createdAt: new Date().toISOString() });
+      state.reviewTags = [];
+      await renderDetail(shopId);
+      showToast("匿名評價已儲存在這台裝置。");
+    } catch (error) { showToast(error.message || "評價儲存失敗，請稍後再試。"); }
+  }
 });
 
 window.addEventListener("hashchange", route);
