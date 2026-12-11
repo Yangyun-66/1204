@@ -1,6 +1,6 @@
-import { shopRepository } from "./repository.js";
+import { shopRepository } from "./repository.js?v=student-offers-reviews-2";
 import { mockAuthService } from "./mock-auth.js";
-import { CAMPUS_GATE, CATEGORY_LABELS, WEEKDAYS } from "./mock-data.js";
+import { CAMPUS_GATE, CATEGORY_LABELS, WEEKDAYS } from "./mock-data.js?v=student-offers-reviews-2";
 import { filterAndSortShops, formatDateTime, formatDistance, isShopOpen, mapsUrl, taipeiDateKey } from "./logic.js";
 
 const app = document.querySelector("#app");
