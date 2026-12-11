@@ -52,6 +52,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .hero-meta { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 999px; background: rgba(255,255,255,.75); color: #4c665a; font-size: 11px; font-weight: 600; }
 .hero-meta-icon { color: var(--orange); font-size: 17px; line-height: 1; }
 .hero-art { position: absolute; right: 9%; top: 50%; width: 370px; height: 340px; transform: translateY(-47%); }
+.hero-art .food-illustration { top: 48%; width: min(94%, 340px); filter: drop-shadow(0 12px 15px rgba(55,70,53,.14)); }
 .sun-disc { position: absolute; right: 37px; top: 14px; width: 240px; height: 240px; border-radius: 50%; background: #f3d9b8; opacity: .72; }
 .art-plate { position: absolute; right: 49px; top: 35px; width: 218px; height: 218px; display: grid; place-items: center; border-radius: 50%; background: #fffdf8; border: 10px solid rgba(255,255,255,.85); box-shadow: 0 18px 35px rgba(63,76,60,.16), inset 0 0 0 1px #e5ddd0; transform: rotate(-9deg); }
 .art-bowl { width: 152px; height: 152px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 48% 48%, #b1ca83 0 28%, #d6a65b 29% 48%, #e9d5a4 49% 61%, #566c4e 62% 64%, #f3d79c 66% 100%); color: #fffef7; font-size: 21px; font-weight: 800; line-height: 1.45; text-align: center; text-shadow: 0 1px 4px #506348; }
@@ -107,22 +108,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .shop-card { min-width: 0; overflow: hidden; border: 1px solid #e8e8e1; border-radius: 15px; background: var(--paper); box-shadow: 0 5px 18px rgba(33,60,47,.035); transition: transform .22s ease, box-shadow .22s ease; animation: card-in .35s both; animation-delay: calc(var(--card-index) * 35ms); }
 .shop-card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
 .shop-card-link { display: block; height: 100%; }
-.shop-card-art, .detail-art { height: 158px; position: relative; overflow: hidden; background: #e8eddf; }
-.shop-art--0 { background: #e5eddd; }
-.shop-art--1 { background: #f4e4cc; }
-.shop-art--2 { background: #e4e9ea; }
-.shop-art--3 { background: #f3ded2; }
+.shop-card-art, .detail-art { height: 172px; position: relative; overflow: hidden; background: #e8eddf; isolation: isolate; }
+.shop-card-art::before, .detail-art::before { position: absolute; z-index: -1; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.8), transparent 56%), linear-gradient(145deg, rgba(255,255,255,.2), transparent 55%); content: ""; pointer-events: none; }
+.shop-art--0 { background: radial-gradient(ellipse at 52% 39%, #fffdf4 0, #f2eedf 49%, #dfe8dc 100%); }
+.shop-art--1 { background: radial-gradient(ellipse at 48% 40%, #fff9ed 0, #f4e7d3 53%, #ead8c2 100%); }
+.shop-art--2 { background: radial-gradient(ellipse at 54% 39%, #fbfdf9 0, #e9eeea 53%, #d7e0db 100%); }
+.shop-art--3 { background: radial-gradient(ellipse at 48% 39%, #fffbf6 0, #f5e4d9 53%, #e8d1c2 100%); }
 .shop-art-number { position: absolute; top: 13px; left: 15px; color: rgba(38,70,56,.46); font: 700 10px "DM Sans", sans-serif; letter-spacing: .12em; }
 .shop-art-stamp { position: absolute; right: 13px; top: 12px; z-index: 2; padding: 5px 8px; border: 1px solid rgba(53,85,67,.22); border-radius: 999px; color: #4b6957; font-size: 9px; font-weight: 700; }
-.food-illustration { position: absolute; left: 50%; top: 51%; width: 124px; height: 95px; transform: translate(-50%, -50%) rotate(-8deg); border-radius: 50%; background: #fffdf7; box-shadow: 0 10px 17px rgba(59,66,51,.12), inset 0 0 0 5px rgba(255,255,255,.9); }
-.food-illustration::before { content: ""; position: absolute; inset: 13px 16px; border-radius: 50%; background: radial-gradient(circle at 42% 43%, #e5bd72 0 14%, transparent 15%), radial-gradient(circle at 62% 61%, #799663 0 13%, transparent 14%), radial-gradient(circle at 63% 32%, #b96542 0 13%, transparent 14%), radial-gradient(circle at 35% 65%, #cf8857 0 13%, transparent 14%), #e9d8a8; }
-.food-illustration span, .food-illustration i, .food-illustration b { position: absolute; z-index: 1; display: block; border-radius: 50%; }
-.food-illustration span { width: 22px; height: 22px; top: 35px; left: 50px; background: #fff4d4; border: 4px solid #f2bd59; }
-.food-illustration i { width: 9px; height: 26px; top: 15px; left: 72px; background: #54734b; transform: rotate(35deg); }
-.food-illustration b { width: 8px; height: 8px; top: 62px; left: 29px; background: #f8f1d8; box-shadow: 39px -43px 0 #f8f1d8, 62px 5px 0 #f8f1d8; }
-.shop-art--1 .food-illustration { transform: translate(-50%, -50%) rotate(7deg) scale(.94); }
-.shop-art--2 .food-illustration { transform: translate(-50%, -50%) rotate(-14deg) scale(1.06); }
-.shop-art--3 .food-illustration { transform: translate(-50%, -50%) rotate(10deg) scale(.9); }
+.food-illustration { position: absolute; left: 50%; top: 51%; display: block; width: min(88%, 255px); height: auto; overflow: visible; transform: translate(-50%, -50%); filter: saturate(.98) contrast(1.015); transition: transform .28s ease, filter .28s ease; }
+.shop-card:hover .food-illustration { transform: translate(-50%, -53%) scale(1.04); filter: saturate(1.07) contrast(1.025); }
 .shop-art-caption { position: absolute; right: 12px; bottom: 10px; color: rgba(55,78,60,.57); font-size: 7px; font-weight: 700; letter-spacing: .13em; line-height: 1.5; text-align: right; }
 .shop-card-body { padding: 14px 15px 14px; }
 .card-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
@@ -155,11 +150,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .back-link:hover { color: var(--orange); }
 .detail-hero { display: grid; grid-template-columns: minmax(280px, .92fr) 1.08fr; gap: 58px; align-items: center; padding: 24px 48px 30px; border-radius: 20px; background: #eaf0e7; }
 .detail-art { min-height: 290px; height: 100%; border-radius: 15px; background: #e5eddd; }
-.detail-art .food-illustration { width: 190px; height: 145px; }
-.detail-art .food-illustration::before { inset: 20px 25px; }
-.detail-art .food-illustration span { width: 31px; height: 31px; top: 51px; left: 80px; border-width: 5px; }
-.detail-art .food-illustration i { width: 12px; height: 34px; top: 27px; left: 111px; }
-.detail-art .food-illustration b { width: 10px; height: 10px; top: 94px; left: 49px; box-shadow: 64px -62px 0 #f8f1d8, 104px 9px 0 #f8f1d8; }
+.detail-art .food-illustration { width: min(90%, 440px); }
 .detail-art-caption { position: absolute; right: 18px; bottom: 15px; color: #617867; font-size: 9px; font-weight: 700; letter-spacing: .14em; line-height: 1.6; text-align: right; }
 .detail-intro { padding: 14px 0; }
 .detail-intro h1 { margin: 0 0 17px; font-size: clamp(32px, 4vw, 44px); letter-spacing: .03em; }
@@ -343,7 +334,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .filter-summary { margin: 8px 0 15px; font-size: 9px; }
   .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
   .shop-card { border-radius: 12px; }
-  .shop-card-art { height: 125px; }
+  .shop-card-art { height: 130px; }
   .food-illustration { transform: translate(-50%, -50%) scale(.78) rotate(-8deg); }
   .shop-art--1 .food-illustration { transform: translate(-50%, -50%) scale(.75) rotate(7deg); }
   .shop-art--2 .food-illustration { transform: translate(-50%, -50%) scale(.82) rotate(-14deg); }
