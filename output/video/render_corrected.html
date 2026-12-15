@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>中大食刻字幕同步重製</title>
+<style>
+body{font:16px system-ui,"Microsoft JhengHei",sans-serif;background:#f5f3eb;color:#17372d;margin:0;padding:24px}
+main{max-width:1000px;margin:auto}h1{font-size:24px}button{background:#164e3d;color:white;border:0;border-radius:8px;padding:12px 18px;font-size:16px;cursor:pointer}#status{margin:14px 0}canvas{width:100%;height:auto;background:#111;border-radius:8px}video{position:fixed;left:-10000px;top:0;width:2px;height:2px}
+</style>
+<main>
+<h1>中大食刻｜操作導覽字幕校正版</h1>
+<p>依原始操作錄影時間顯示字幕，並在旁白段落加入停頓。</p>
+<button id="start">開始製作完整影片</button><div id="status">尚未開始</div>
+<canvas id="screen" width="1280" height="720"></canvas>
+<video id="picture" playsinline muted></video><video id="sound" playsinline></video>
+</main>
+<script>
+const cues=[
+ [0,9.5,'不知道今天吃什麼？打開「中大食刻」，從校園周邊開始找靈感。'],
+ [9.5,18,'首頁整理學生優惠資訊，讓你快速掌握附近店家的優惠內容。'],
+ [18,29,'設定預算與餐點類型，篩選符合當下需求的附近選擇。'],
+ [29,43,'點開地圖連結查看店家位置；地圖載入後，就能確認路線。'],
+ [43,60,'回到附近清單，比較符合條件店家的距離與平均消費。'],
+ [60,73,'看看候選店家資料，還沒決定的話，接著用轉盤抽選。'],
+ [73,88,'轉盤從目前的候選店家中抽出一間，結果可直接接著查看。'],
+ [88,100,'進入店家詳情，查看店家位置、營業時間與菜單。'],
+ [100,108,'頁面也有學生優惠與店家介紹可供參考。'],
+ [108,132,'在匿名評價區挑選標籤、留下簡短心得，不必填姓名或聯絡方式。'],
+ [132,137.58,'送出後回到附近清單，繼續挑選下一餐。']
+];
+const pauses=[{at:18.5,ms:10000},{at:26,ms:7000},{at:37,ms:18000},{at:50,ms:5000},{at:65,ms:7000}];
+const pic=document.querySelector('#picture'),snd=document.querySelector('#sound'),canvas=document.querySelector('#screen'),ctx=canvas.getContext('2d'),status=document.querySelector('#status');
+pic.src='/original'; snd.src='/voice'; pic.load(); snd.load();
+function draw(){
+ if(pic.readyState>=2){ctx.drawImage(pic,0,0,canvas.width,canvas.height)}
+ const t=pic.currentTime,cue=cues.find(x=>t>=x[0]&&t<x[1]);
+ if(cue){ctx.save();ctx.font='bold 30px "Microsoft JhengHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';const maxW=canvas.width*.84;const chars=[...cue[2]];let lines=[],line='';for(const ch of chars){const next=line+ch;if(ctx.measureText(next).width>maxW&&line){lines.push(line);line=ch}else line=next}if(line)lines.push(line);lines=lines.slice(0,2);const lineH=42,padX=28,padY=17,w=Math.min(maxW+padX*2,Math.max(...lines.map(s=>ctx.measureText(s).width))+padX*2),h=lines.length*lineH+padY*2,x=(canvas.width-w)/2,y=canvas.height-h-38;ctx.fillStyle='rgba(0,0,0,.82)';ctx.beginPath();ctx.roundRect(x,y,w,h,12);ctx.fill();ctx.fillStyle='#fff';lines.forEach((s,i)=>ctx.fillText(s,canvas.width/2,y+padY+lineH*(i+.5)));ctx.restore()}
+ if(!pic.ended)requestAnimationFrame(draw)
+}
+document.querySelector('#start').onclick=async()=>{
+ const btn=document.querySelector('#start');btn.disabled=true;status.textContent='準備影片與旁白…';
+ await Promise.all([new Promise(r=>pic.readyState>=2?r():pic.addEventListener('loadeddata',r,{once:true})),new Promise(r=>snd.readyState>=2?r():snd.addEventListener('loadeddata',r,{once:true}))]);
+ canvas.width=pic.videoWidth||1280;canvas.height=pic.videoHeight||720;
+ const vstream=canvas.captureStream(30);const astream=snd.captureStream?snd.captureStream():snd.mozCaptureStream();const tracks=[...vstream.getVideoTracks(),...astream.getAudioTracks()];
+ if(!astream.getAudioTracks().length){status.textContent='瀏覽器沒有提供音訊擷取，無法輸出含旁白影片。';btn.disabled=false;return}
+ const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));if(!mime){status.textContent='此瀏覽器不支援影片錄製。';btn.disabled=false;return}
+ const recorder=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:5000000});const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{const blob=new Blob(chunks,{type:mime});status.textContent=`影片已錄完，正在儲存 ${(blob.size/1024/1024).toFixed(1)} MB…`;try{await fetch('http://127.0.0.1:8767/upload',{method:'POST',mode:'no-cors',headers:{'Content-Type':'application/octet-stream'},body:blob});status.textContent=`新版影片已送出儲存（${(blob.size/1024/1024).toFixed(1)} MB）。`}catch(e){status.textContent=`儲存失敗：${e.message}`}};
+ let used=new Set(),timer=setInterval(()=>{for(let i=0;i<pauses.length;i++){if(!used.has(i)&&snd.currentTime>=pauses[i].at){used.add(i);snd.pause();status.textContent=`旁白停頓校正 ${used.size}/${pauses.length}；影片 ${pic.currentTime.toFixed(0)} 秒`;setTimeout(()=>snd.play().catch(()=>{}),pauses[i].ms);break}}status.textContent=`正在錄製 ${pic.currentTime.toFixed(0)} / ${pic.duration.toFixed(0)} 秒`},100);
+ pic.currentTime=0;snd.currentTime=0;requestAnimationFrame(draw);recorder.start(1000);await Promise.all([pic.play(),snd.play()]);
+ pic.onended=()=>{clearInterval(timer);snd.pause();recorder.stop();btn.disabled=false;status.textContent='正在整理影片檔…'};
+};
+</script>
